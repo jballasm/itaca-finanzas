@@ -200,7 +200,7 @@ Modo oscuro: --papel #1F1B16, --tarjeta #2A251F, --tinta #F1EADF, mismos acentos
 5. **Registrar venta** — productos con buscador por categoría, cantidad (+/−), total precargado, campo de ajuste o descuento con nota, medio (transferencia / efectivo).
 6. **Agregar manual (+)** — venta en efectivo o gasto manual.
 7. **Reportes** — ganancia neta por mes (barras), gastos por categoría, ventas por producto (unidades y $), ventas por categoría de producto; filtro de período.
-8. **Catálogo** — productos por categoría con precio; agregar, editar o desactivar; Collares y Carteras como "Próximamente".
+8. **Catálogo** — solo lectura: productos por categoría con precio; Collares y Carteras como "Próximamente". Se edita en Modo Tere (`itaca-catalogo/tere/`), botón "Editar en Modo Tere".
 9. **Ajustes** — reglas aprendidas, categorías de gasto, cerrar sesión.
 10. **Movimientos** — historial con buscador y filtros (Ítaca / No Ítaca / todos); tocar para editar.
 

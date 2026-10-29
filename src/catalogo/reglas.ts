@@ -2,49 +2,6 @@
 import { CONFIRMACIONES_MINIMAS } from '../import/reglas'
 import type { Clasificacion, Regla } from '../lib/types'
 
-export interface FormProducto {
-  nombre: string
-  categoria_producto_id: string
-  precio: string
-  conPack: boolean
-  unidades_pack: string
-  precio_pack: string
-  edicion: string
-}
-
-export interface ProductoValido {
-  nombre: string
-  categoria_producto_id: string
-  precio: number
-  precio_pack: number | null
-  unidades_pack: number | null
-  edicion: string | null
-}
-
-const entero = (s: string) => Number(s.replace(/\D/g, '') || 'NaN')
-
-/** Valida el formulario y devuelve el producto o un mensaje de error. */
-export function validarProducto(f: FormProducto, nombresExistentes: string[]): ProductoValido | string {
-  const nombre = f.nombre.trim().replace(/\s+/g, ' ')
-  if (!nombre) return 'Ponle un nombre al producto.'
-  const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  if (nombresExistentes.some((n) => norm(n) === norm(nombre))) return `Ya existe un producto llamado ${nombre}.`
-  if (!f.categoria_producto_id) return 'Elige una categoría.'
-  const precio = entero(f.precio)
-  if (!Number.isFinite(precio) || precio <= 0) return 'Ingresa el precio.'
-
-  let precio_pack: number | null = null
-  let unidades_pack: number | null = null
-  if (f.conPack) {
-    unidades_pack = entero(f.unidades_pack)
-    precio_pack = entero(f.precio_pack)
-    if (!Number.isFinite(unidades_pack) || unidades_pack < 2) return 'El pack tiene que ser de 2 o más unidades.'
-    if (!Number.isFinite(precio_pack) || precio_pack <= 0) return 'Ingresa el precio del pack.'
-    if (precio_pack >= precio * unidades_pack) return 'El pack debería costar menos que comprar las unidades por separado.'
-  }
-  return { nombre, categoria_producto_id: f.categoria_producto_id, precio, precio_pack, unidades_pack, edicion: f.edicion.trim() || null }
-}
-
 /**
  * Cuando Tere cambia una regla a mano, es una decisión segura: queda lista
  * para sugerir desde la próxima cartola, sin esperar confirmaciones.
