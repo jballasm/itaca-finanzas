@@ -1,31 +1,65 @@
 name: Keep-alive Supabase
 
-# Supabase (plan gratis) pausa el proyecto tras 7 días sin actividad.
-# Cada 3 días se llama a ping(), que solo devuelve la hora del servidor.
+# Supabase (plan gratis) pausa el proyecto tras 7 días con poca actividad en la
+# base de datos. Una consulta que no toca tablas (como `select now()`) NO cuenta:
+# así se pausó en noviembre de 2026. Por eso ping() ahora escribe en la tabla
+# keep_alive (migración 003) y se llama todos los días, dos veces.
+#
+# Si falla (proyecto pausado, llave cambiada, etc.) se abre un issue en el repo
+# para que llegue un aviso por correo y se note antes de que Tere lo sufra.
 on:
   schedule:
-    - cron: '17 12 */3 * *'
+    - cron: '17 12 * * *'
+    - cron: '47 23 * * *'
   workflow_dispatch:
 
 permissions:
   actions: write
+  issues: write
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Llamar a ping()
+      - name: Llamar a ping() (escribe en keep_alive)
         env:
           URL: ${{ secrets.VITE_SUPABASE_URL }}
           KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
-          respuesta=$(curl -fsS --retry 3 --retry-delay 10 -X POST "$URL/rest/v1/rpc/ping" \
-            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
+          respuesta=$(curl -fsS --retry 5 --retry-delay 20 --retry-all-errors \
+            -X POST "$URL/rest/v1/rpc/ping" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            -H "Content-Type: application/json" -d '{}')
           echo "Supabase respondió: $respuesta"
+          # Debe ser una fecha. Si es null, la tabla keep_alive no tiene su fila.
+          echo "$respuesta" | grep -Eq '^"[0-9]{4}-[0-9]{2}-[0-9]{2}T' || {
+            echo "::error::ping() no devolvió una fecha. ¿Se aplicó la migración 003?"
+            exit 1
+          }
 
       # GitHub desactiva los workflows programados de repos sin commits por 60 días.
       # Volver a habilitarlo en cada corrida reinicia ese contador.
       - name: Mantener activo este workflow
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keep-alive.yml/enable"
+
+      - name: Avisar si falló (abre un issue)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          titulo="Keep-alive de Supabase falló"
+          abierto=$(gh issue list -R "${{ github.repository }}" --state open --search "$titulo in:title" --json number --jq 'length')
+          cuerpo="La corrida ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} no pudo llamar a ping().
+
+          Si dice \"Could not resolve host\" o error 540, el proyecto está pausado:
+          entrar a https://supabase.com/dashboard → proyecto → **Restore project**.
+
+          Cerrar este issue cuando vuelva a funcionar."
+          if [ "$abierto" = "0" ]; then
+            gh issue create -R "${{ github.repository }}" --title "$titulo" --body "$cuerpo"
+          else
+            echo "Ya hay un issue abierto; no se duplica."
+          fi

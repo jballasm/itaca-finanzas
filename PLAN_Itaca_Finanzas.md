@@ -116,7 +116,7 @@ reglas
   unique (user_id, clave, tipo)
 ```
 
-Función `ping()` (SQL, `security definer`, devuelve `now()`) para el keep-alive.
+Función `ping()` (SQL, `security definer`) para el keep-alive: escribe en la tabla `keep_alive` y devuelve la hora (migración 003; un `select now()` sin tablas no cuenta como actividad para Supabase).
 
 ---
 
@@ -231,7 +231,7 @@ Modo oscuro: --papel #1F1B16, --tarjeta #2A251F, --tinta #F1EADF, mismos acentos
 6. **Ventas y manual** — registrar venta con productos, efectivo, gastos manuales.
 7. **Resúmenes y reportes** — Inicio y Reportes con gráficos.
 8. **Catálogo y ajustes** — CRUD de productos, categorías y reglas.
-9. **PWA + keep-alive** — instalable en el celular; GitHub Action con cron cada 3 días que llama a `ping()`.
+9. **PWA + keep-alive** — instalable en el celular; GitHub Action con cron dos veces al día que llama a `ping()` y abre un issue si falla.
 10. **Entrega a Tere** — crear su usuario en Supabase (Authentication → Add user), desactivar registros públicos, probar con una cartola real **en su celular** (el archivo no sale de su teléfono).
 
 ---
