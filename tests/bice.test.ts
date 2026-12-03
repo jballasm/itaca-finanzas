@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { detectarFormato, ErrorCartola, parseCartola, parseFecha, parseMonto } from '../src/import/bice'
 import { leerExcel } from '../src/import/importar'
-import { filasCuenta, filasTC, libroXlsx } from './fixtures'
+import { filasCuenta, filasCuentaCruceAnio, filasCuentaSinAnio, filasTC, libroXlsx } from './fixtures'
 
 describe('parseFecha', () => {
   it('fechas en español de la cuenta corriente', () => {
@@ -165,5 +165,34 @@ describe('leerExcel (SheetJS de punta a punta)', () => {
 
   it('error claro si no es una cartola BICE', () => {
     expect(() => leerExcel(libroXlsx([['Hola'], ['mundo']]))).toThrow(ErrorCartola)
+  })
+})
+
+describe('cuenta: formato nuevo con fecha sin año ("17 nov")', () => {
+  it('lee todos los movimientos y toma el año de la descripción', () => {
+    const r = parseCartola(leerExcel(libroXlsx(filasCuentaSinAnio)))
+    expect(r.tipo).toBe('bice_cuenta')
+    expect(r.movimientos.map((m) => [m.fecha, m.tipo, m.monto])).toEqual([
+      ['2026-11-17', 'gasto', 3105],
+      ['2026-11-18', 'ingreso', 45000],
+      ['2026-11-20', 'gasto', 8895],
+    ])
+    expect(r.desde).toBe('2026-11-17')
+    expect(r.hasta).toBe('2026-11-20')
+    expect(r.movimientos[0].nro_operacion).toBeNull()
+  })
+
+  it('cartola que cruza de diciembre a enero', () => {
+    const r = parseCartola(filasCuentaCruceAnio)
+    expect(r.movimientos.map((m) => m.fecha)).toEqual(['2026-12-30', '2026-12-31', '2027-01-02'])
+  })
+
+  it('sin ninguna fecha completa en el archivo, usa el año más cercano a hoy', () => {
+    const filas = [
+      ['Fecha', 'Categoría', 'Descripción', 'Monto'],
+      ['5 nov', 'Cargos', 'Comisión mantención', 2000],
+    ]
+    expect(parseCartola(filas, new Date(2026, 11, 2)).movimientos[0].fecha).toBe('2026-11-05')
+    expect(parseCartola(filas, new Date(2027, 0, 10)).movimientos[0].fecha).toBe('2026-11-05')
   })
 })

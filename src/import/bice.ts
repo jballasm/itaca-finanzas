@@ -85,6 +85,40 @@ export function parseFecha(c: Celda): string | null {
   return null
 }
 
+/** "17 nov" (cartola de cuenta desde nov 2026, sin año) → { dia, mes }. */
+export function parseDiaMes(c: Celda): { dia: number; mes: number } | null {
+  if (typeof c !== 'string') return null
+  const m = sinTildes(c).toLowerCase().trim().match(/^(\d{1,2})\s+(?:de\s+)?([a-z]{3})[a-z]*\.?$/)
+  if (!m || !MESES[m[2]]) return null
+  return { dia: +m[1], mes: MESES[m[2]] }
+}
+
+/** Fechas completas escritas dentro de un texto ("El 17/11/2026", "el 2026-09-01"). */
+function fechasEnTexto(s: string): string[] {
+  const out: string[] = []
+  for (const m of s.matchAll(/(\d{1,2})\/(\d{1,2})\/(\d{4})/g)) {
+    const f = fechaValida(+m[3], +m[2], +m[1])
+    if (f) out.push(f)
+  }
+  for (const m of s.matchAll(/(\d{4})-(\d{2})-(\d{2})/g)) {
+    const f = fechaValida(+m[1], +m[2], +m[3])
+    if (f) out.push(f)
+  }
+  return out
+}
+
+/** Elige el año (de ref-1 a ref+1) que deja día/mes más cerca de la fecha de referencia. */
+function completarAnio(dm: { dia: number; mes: number }, ref: string): string | null {
+  const a = +ref.slice(0, 4)
+  const t = Date.parse(ref)
+  let mejor: string | null = null
+  for (const anio of [a - 1, a, a + 1]) {
+    const f = fechaValida(anio, dm.mes, dm.dia)
+    if (f && (mejor == null || Math.abs(Date.parse(f) - t) < Math.abs(Date.parse(mejor) - t))) mejor = f
+  }
+  return mejor
+}
+
 /** "$8.170" → 8170 · "-$1.234" → 1234 · 8170 → 8170. Siempre positivo. */
 export function parseMonto(c: Celda): number | null {
   if (c == null || c === '') return null
@@ -195,12 +229,18 @@ export function armarMovimientoCuenta(p: {
   }
 }
 
-function parseFila(f: Celda[], fmt: Formato): MovimientoParseado | null {
+function parseFila(f: Celda[], fmt: Formato, refArchivo: string): MovimientoParseado | null {
   const { col, tipo: origen } = fmt
-  const fecha = parseFecha(f[col.fecha])
   const monto = parseMonto(f[col.monto])
   const tipo = tipoPorCategoria(f[col.categoria])
   const descripcion = texto(f[col.descripcion])
+  let fecha = parseFecha(f[col.fecha])
+  if (!fecha) {
+    // Fecha sin año: el año sale de la fecha escrita en la descripción de la
+    // misma fila o, si no tiene, de la fecha más reciente del archivo.
+    const dm = parseDiaMes(f[col.fecha])
+    if (dm) fecha = completarAnio(dm, fechasEnTexto(descripcion)[0] ?? refArchivo)
+  }
   // Filas vacías, subtotales y pies de página no tienen fecha + monto + categoría.
   if (!fecha || monto == null || monto === 0 || !tipo || !descripcion) return null
 
@@ -227,11 +267,16 @@ function parseFila(f: Celda[], fmt: Formato): MovimientoParseado | null {
   }
 }
 
-export function parseCartola(filas: Filas): ResultadoParse {
+/** `hoy` solo se usa si la cartola trae fechas sin año y ninguna fecha completa. */
+export function parseCartola(filas: Filas, hoy: Date = new Date()): ResultadoParse {
   const fmt = detectarFormato(filas)
+  const cuerpo = filas.slice(fmt.filaEncabezado + 1)
+  const enDescripciones = cuerpo.flatMap((f) => fechasEnTexto(texto(f?.[fmt.col.descripcion]))).sort()
+  const refArchivo =
+    enDescripciones[enDescripciones.length - 1] ?? iso(hoy.getFullYear(), hoy.getMonth() + 1, hoy.getDate())
   const movimientos: MovimientoParseado[] = []
   for (let i = fmt.filaEncabezado + 1; i < filas.length; i++) {
-    const m = parseFila(filas[i] ?? [], fmt)
+    const m = parseFila(filas[i] ?? [], fmt, refArchivo)
     if (m) movimientos.push(m)
   }
   const fechas = movimientos.map((m) => m.fecha).sort()

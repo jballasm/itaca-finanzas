@@ -38,6 +38,36 @@ export const filasCuenta: Filas = (
   ] as Filas
 ).map((f) => [null, ...f])
 
+// Formato nuevo de la cartola de cuenta (desde nov 2026): la fecha viene sin
+// año ("17 nov"), no hay columna Nº operación y el monto es numérico.
+export const filasCuentaSinAnio: Filas = (
+  [
+    [], [], [],
+    ['Persona De Prueba'],
+    ['Cuenta en pesos N° 00-00000-00'],
+    [],
+    ['Resumen del periodo'],
+    ['Total abonos', 'Total cargos'],
+    [45000, 12000],
+    [],
+    ['Abonos y cargos'],
+    ['Fecha', 'Categoría', 'Descripción', 'Monto'],
+    ['17 nov', 'Cargos', 'Cargo por Compra en MERCERIA EJEMPLO   El 16/11/2026  a las  12:55:59., Monto 3.105', 3105],
+    ['18 nov', 'Abonos', 'Abono por transferencia de CLIENTA INVENTADA UNO Rut 11.111.111-1 desde Santander el 18/11/2026 a las 16:47', 45000],
+    ['20 nov', 'Cargos', 'Cargo por Compra en TIENDA DE HILOS   El 20/11/2026  a las  10:00:00., Monto 8.895', 8895],
+    [],
+    ['© 2026 Banco BICE Todos los Derechos Reservados.'],
+  ] as Filas
+).map((f) => [null, ...f])
+
+/** Mismo formato, con una cartola que cruza de diciembre a enero. */
+export const filasCuentaCruceAnio: Filas = [
+  ['Fecha', 'Categoría', 'Descripción', 'Monto'],
+  ['30 dic', 'Cargos', 'Cargo por Compra en COMERCIO UNO   El 29/12/2026  a las  10:00:00., Monto 1.000', 1000],
+  ['31 dic', 'Cargos', 'Comisión mantención', 2000],
+  ['2 ene', 'Cargos', 'Cargo por Compra en COMERCIO DOS   El 02/01/2027  a las  10:00:00., Monto 3.000', 3000],
+]
+
 export const filasTC: Filas = [
   ['Movimientos Nacionales de Tarjeta de Crédito'],
   ['Tarjeta terminada en 0000'],
